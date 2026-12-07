@@ -1,0 +1,1885 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050508">
+<title>Te amo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://esm.sh/three@0.160.0",
+    "gsap": "https://esm.sh/gsap@3.12.5"
+  }
+}
+</script>
+<style>
+:root{
+  --bg:#050508;
+  --pink:#ff7eb6; --gold:#ffe28a; --text:#fff3fa;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:'Quicksand',system-ui,sans-serif;
+  color:var(--text);
+  background:var(--bg);
+  overflow:hidden;
+  overscroll-behavior:none;
+}
+button{font-family:inherit;cursor:pointer;border:none;color:inherit}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+[hidden]{display:none!important}
+
+/* ---------- Canvas WebGL ---------- */
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;touch-action:none;outline:none}
+
+/* ---------- Portada ---------- */
+.hero{
+  position:fixed;inset:0;z-index:10;pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2rem;padding:2rem 1rem;text-align:center;
+}
+.hero h1{
+  font-family:'Dancing Script',cursive;
+  font-size:clamp(4.5rem,22vw,10rem);line-height:1;
+  background:linear-gradient(90deg,var(--pink),var(--gold),var(--pink));
+  background-size:200% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 22px rgba(255,126,182,.55));
+  animation:brilloTitulo 6s linear infinite;
+}
+@keyframes brilloTitulo{to{background-position:200% 0}}
+#empezar{
+  pointer-events:auto;
+  padding:1rem 2.2rem;border-radius:999px;font-size:1.15rem;font-weight:600;letter-spacing:.03em;
+  background:linear-gradient(135deg,#ff5c9a,#a35cff);
+  box-shadow:0 0 0 0 rgba(255,126,182,.7),0 10px 30px rgba(163,92,255,.4);
+  animation:pulso 2.2s infinite;
+  transition:transform .2s,opacity .6s;
+}
+#empezar:hover{transform:scale(1.05)}
+#empezar:disabled{opacity:0;pointer-events:none}
+@keyframes pulso{70%{box-shadow:0 0 0 18px rgba(255,126,182,0),0 10px 30px rgba(163,92,255,.4)}100%{box-shadow:0 0 0 0 rgba(255,126,182,0),0 10px 30px rgba(163,92,255,.4)}}
+#sin-webgl{
+  position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;
+  padding:2rem;text-align:center;background:var(--bg);font-size:1.1rem;line-height:1.7;
+}
+
+/* ---------- Transición entre entornos ---------- */
+#fundido{
+  position:fixed;inset:0;z-index:25;pointer-events:none;opacity:0;
+  background:radial-gradient(circle at 50% 50%,rgba(255,126,182,.55),rgba(74,20,86,.9) 45%,#050508 100%);
+}
+
+/* ---------- Etiquetas (HTML sobre 3D) ---------- */
+.etq{
+  position:fixed;left:0;top:0;z-index:15;pointer-events:none;white-space:nowrap;
+  padding:.4rem .9rem;border-radius:999px;font-weight:600;font-size:.92rem;letter-spacing:.02em;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  opacity:0;will-change:transform,opacity;
+}
+.etq.visto::after{content:" ♥";color:var(--pink)}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;z-index:20;pointer-events:none;opacity:0;transition:opacity 1s}
+#hud.on{opacity:1}
+#titulo-env{
+  position:absolute;top:1rem;left:50%;transform:translateX(-50%);
+  font-family:'Dancing Script',cursive;font-size:clamp(1.8rem,6vw,2.6rem);font-weight:700;
+  color:var(--gold);text-shadow:0 0 18px rgba(255,226,138,.5);white-space:nowrap;
+}
+#progreso{position:absolute;left:50%;bottom:1.4rem;transform:translateX(-50%);width:min(56vw,340px)}
+#contador{text-align:center;font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;margin-bottom:.6rem;opacity:.85}
+.barra{height:3px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
+.barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pink),var(--gold));box-shadow:0 0 12px var(--pink)}
+#pista-scroll{
+  position:absolute;left:50%;bottom:4.6rem;transform:translateX(-50%);
+  font-size:.95rem;opacity:.85;text-align:center;width:90vw;
+  animation:latido 2.4s ease-in-out infinite;transition:opacity .8s;
+}
+#pista-scroll.oculta{opacity:0;animation:none}
+@keyframes latido{0%,100%{transform:translate(-50%,0);opacity:.55}50%{transform:translate(-50%,-6px);opacity:1}}
+.glass-btn{
+  pointer-events:auto;
+  padding:.65rem 1.15rem;border-radius:999px;font-weight:600;font-size:.9rem;letter-spacing:.03em;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  transition:background .25s,transform .2s;
+}
+.glass-btn:hover{background:rgba(255,255,255,.2);transform:translateY(-2px)}
+#ir-final,#volver{position:absolute;left:1rem;bottom:1rem}
+
+/* ---------- Mensaje tipo Star Wars sobre el 3D ---------- */
+#final{
+  position:fixed;inset:0;z-index:30;
+  opacity:0;visibility:hidden;
+  transition:opacity 1.2s,visibility 0s linear 1.2s;
+  background:radial-gradient(ellipse at 50% 100%,rgba(5,5,8,.1),rgba(5,5,8,.62) 75%);
+}
+#final.on{opacity:1;visibility:visible;transition:opacity 1.2s}
+.final-escena{
+  position:absolute;inset:0;overflow:hidden;
+  perspective:380px;perspective-origin:50% 28%;
+  -webkit-mask-image:linear-gradient(to top,#000 38%,rgba(0,0,0,0) 96%);
+  mask-image:linear-gradient(to top,#000 38%,rgba(0,0,0,0) 96%);
+}
+.final-plano{position:absolute;inset:0;transform-origin:50% 100%;transform:rotateX(28deg)}
+.final-texto{
+  position:absolute;left:0;right:0;top:100%;margin:0 auto;width:min(88vw,600px);
+  text-align:center;color:var(--gold);font-weight:700;letter-spacing:.03em;
+  font-size:clamp(1.3rem,4.6vw,2.15rem);line-height:1.75;
+  text-shadow:0 0 18px rgba(255,226,138,.45);
+  will-change:transform;
+}
+.final-texto p+p{margin-top:1.8em}
+.final-texto .peq{font-size:.82em;color:#fff3fa;opacity:.92;text-shadow:0 0 16px rgba(255,126,182,.5)}
+.final-texto h2{
+  font-family:'Dancing Script',cursive;font-size:2.2em;font-weight:700;line-height:1.1;
+  margin:2.2em 0 1em;
+  background:linear-gradient(90deg,var(--pink),var(--gold),var(--pink));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 16px rgba(255,126,182,.5));
+}
+.final-texto .corazon{font-size:2.6em;color:var(--pink);margin-top:1.2em;text-shadow:0 0 22px var(--pink)}
+#final-volver{position:absolute;left:50%;bottom:1.2rem;transform:translateX(-50%);z-index:2;pointer-events:auto}
+#final-volver:hover{transform:translate(-50%,-2px)}
+
+/* ---------- Visor de video (glassmorphism) ---------- */
+.visor{
+  position:fixed;inset:0;z-index:60;
+  background:radial-gradient(circle at 50% 40%,rgba(80,28,120,.38),rgba(5,5,8,.74));
+  -webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);
+  display:flex;align-items:center;justify-content:center;padding:1rem;
+  animation:aparecer .35s ease both;
+}
+@keyframes aparecer{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.visor[hidden]{display:none}
+.visor-caja{
+  position:relative;width:min(94vw,780px);max-height:92vh;
+  background:rgba(255,255,255,.08);border-radius:22px;padding:.6rem;
+  border:1px solid rgba(255,255,255,.28);
+  -webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);
+  box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.35),0 0 60px rgba(255,126,182,.3);
+}
+.visor video{width:100%;max-height:82vh;border-radius:16px;background:#000;display:block}
+.cerrar{
+  position:absolute;top:-14px;right:-8px;width:40px;height:40px;border-radius:50%;
+  background:linear-gradient(135deg,#ff5c9a,#a35cff);font-size:1.1rem;z-index:2;
+}
+#video-error{padding:1.2rem;text-align:center}
+
+/* ---------- Reproductor de música (arriba a la derecha) ---------- */
+.reproductor{
+  position:fixed;top:1rem;right:1rem;z-index:40;
+  display:flex;align-items:center;gap:.15rem;
+  max-width:min(62vw,300px);height:52px;padding:0 .4rem 0 0;
+  border-radius:999px;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);
+  -webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);
+  box-shadow:0 8px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25);
+  animation:aparecer .6s ease both;
+}
+#btn-musica{
+  display:flex;align-items:center;gap:.75rem;min-width:0;height:100%;
+  padding:0 .6rem 0 1.05rem;background:none;border-radius:999px 0 0 999px;text-align:left;
+}
+#btn-musica:hover{background:rgba(255,255,255,.08)}
+#onda{width:56px;height:30px;flex:none;display:block}
+.rep-info{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.rep-ventana{
+  display:block;overflow:hidden;white-space:nowrap;max-width:130px;
+  -webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent);
+}
+.rep-titulo{display:inline-block;font-weight:700;font-size:.86rem;letter-spacing:.02em}
+.rep-titulo.largo{padding-right:2.5rem;animation:marquesina 10s linear infinite}
+@keyframes marquesina{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+.rep-artista{font-size:.7rem;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+#btn-musica.off .rep-titulo,#btn-musica.off .rep-artista{opacity:.55}
+.rep-next{
+  width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;
+  background:rgba(255,255,255,.12);transition:background .2s,transform .2s;
+}
+.rep-next:hover{background:rgba(255,255,255,.26);transform:scale(1.08)}
+.rep-next svg{width:16px;height:16px;fill:currentColor}
+@media (max-width:640px){
+  .reproductor{height:46px;max-width:60vw;top:.8rem;right:.8rem}
+  #btn-musica{padding:0 .4rem 0 .8rem;gap:.55rem}
+  #onda{width:44px;height:26px}
+  .rep-ventana,.rep-artista{max-width:72px}
+  .rep-next{width:34px;height:34px}
+  #titulo-env{left:1rem;transform:none;top:.9rem;font-size:1.6rem}
+}
+</style>
+</head>
+<body>
+
+<canvas id="gl" aria-label="Álbum de recuerdos en 3D"></canvas>
+
+<!-- Portada -->
+<header class="hero" id="hero">
+  <h1>Te amo</h1>
+  <button id="empezar" type="button">Empezar aventura</button>
+</header>
+
+<div id="fundido" aria-hidden="true"></div>
+
+<!-- HUD del recorrido -->
+<div id="hud" aria-live="polite">
+  <p id="titulo-env" hidden></p>
+  <p id="pista-scroll">Usa la rueda del ratón o desliza para avanzar ✨</p>
+  <div id="progreso">
+    <div id="contador">Sección 1 / 4</div>
+    <div class="barra"><i id="barra-i"></i></div>
+  </div>
+  <button id="ir-final" class="glass-btn" type="button">Ir al final ✦</button>
+  <button id="volver" class="glass-btn" type="button" hidden>‹ Volver</button>
+</div>
+
+<!-- Mensaje tipo Star Wars (final del recorrido y fin de cada video) -->
+<div id="final" aria-hidden="true">
+  <div class="final-escena">
+    <div class="final-plano">
+      <div class="final-texto" id="final-texto">
+        <p class="peq">¿Creíste que el que yo te pasé primero era el propio?</p>
+        <p class="peq">Pues este es el propio.</p>
+        <h2>Nuestros recuerdos</h2>
+        <p>Feliz aniversario mi amor, aunque sea solo 1 mes, ha sido toda una aventura estar a tu lado mi niño lindo, todo lo que hemos pasado en un solo mes jejeje, es como si ya lleváramos 6 meses juntos o mas jejeje, quiero decirte que te amo, que trato de hacer todo lo que este a mi alcance para verle una sonrisa en el rostro al chimo mas hermoso y sexy 7w7 que conozco, tu llenas mi vida de felicidad, le das alegría a cualquier momento de mis días.</p>
+        <p>Perdón si muchas veces te hago enojar, no soy muy hábil con el tema de las relaciones, pero hago todo lo posible por compensar esos enojos y luego convertirlos en besitos, mordiscos o tocaditas 7w7 jejejeje, mi vida te amo mucho, seguiría escribiendo pero ya me puse a llorar jejeje sabes que yo soy muy llorón, el caso es que este tiempo que hemos estado juntos ha sido lo mejor de mi vida, gracia por llegar a mi vida mi amor, te amooooooo</p>
+        <p class="corazon">♥</p>
+      </div>
+    </div>
+  </div>
+  <button id="final-volver" class="glass-btn" type="button">‹ Volver al recorrido</button>
+</div>
+
+<!-- Visor de video -->
+<div class="visor" id="visor" hidden>
+  <div class="visor-caja" role="dialog" aria-modal="true" aria-label="Video del regalo">
+    <button class="cerrar" id="cerrar" type="button" aria-label="Cerrar">✕</button>
+    <video id="video" controls playsinline preload="metadata"></video>
+    <p id="video-error" hidden>No pude cargar este video. Revisa que el archivo MP4 esté en la misma carpeta que esta página y que el nombre coincida.</p>
+  </div>
+</div>
+
+<div class="reproductor" id="reproductor" hidden>
+  <button id="btn-musica" type="button" aria-label="Pausar música" aria-pressed="true">
+    <canvas id="onda" width="112" height="60" aria-hidden="true"></canvas>
+    <span class="rep-info">
+      <span class="rep-ventana"><span class="rep-titulo" id="rep-titulo">Nuestra canción</span></span>
+      <span class="rep-artista" id="rep-artista" hidden></span>
+    </span>
+  </button>
+  <button id="btn-siguiente" class="rep-next" type="button" aria-label="Siguiente canción" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l11 7-11 7V5zm12 0h2.5v14H17V5z"/></svg>
+  </button>
+</div>
+<audio id="musica" loop preload="auto"></audio>
+
+<div id="sin-webgl" hidden>Tu navegador no pudo iniciar WebGL, que es lo que dibuja el espacio 3D. Prueba abrir la página en Chrome, Edge o Safari actualizados. ♥</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { gsap } from 'gsap';
+
+/* =====================================================
+   CONFIGURACIÓN
+   Todo lo que puedes editar está en este bloque.
+   ===================================================== */
+
+/* --- Secciones de fotos. Los datos reales se leen de Supabase (tablas secciones y fotos);
+       esto solo se usa de respaldo si Supabase no responde o está vacío --- */
+const FOTOS_X_SECCION = 25;
+let SECCIONES = [
+  { titulo: 'Sección 1' },
+  { titulo: 'Sección 2' },
+  { titulo: 'Sección 3' },
+  { titulo: 'Sección 4' }
+];
+
+/* --- Regalos y videos. Los datos reales se leen de Supabase (tablas regalos y videos);
+       esto es el respaldo. Cada video tiene su mensajito final estilo Star Wars --- */
+let REGALOS = [
+  {
+    titulo: 'Regalo 1',
+    videos: [
+      { src: 'video1.mp4', titulo: 'Video 1',
+        mensaje: 'Mi amor, ojalá este video te haya sacado una sonrisa. Cada momento contigo se queda guardado en mi corazón, y quiero seguir creando muchos más a tu lado. Gracias por ser tú, mi niño lindo. Te amo mucho.' },
+      { src: 'video2.mp4', titulo: 'Video 2',
+        mensaje: 'Si llegaste hasta aquí es porque quiero que sepas lo importante que eres para mí. Contigo todo es más bonito, hasta los días difíciles. Gracias por cada risa, cada abrazo y cada besito. Te amo, mi vida.' }
+    ]
+  },
+  {
+    titulo: 'Regalo 2',
+    videos: [
+      { src: 'video3.mp4', titulo: 'Video 3',
+        mensaje: 'Otro pedacito de nuestra historia para ti. Me encanta cómo me haces sentir cuando estoy contigo: tranquilo, feliz y querido. Eres mi aventura favorita, mi amor. Te amooo.' },
+      { src: 'video4.mp4', titulo: 'Video 4',
+        mensaje: 'Esto apenas comienza. Quiero muchos meses más, muchos besitos más y muchas más sonrisas contigo. Gracias por llegar a mi vida, mi amor. Te amo hoy y siempre.' }
+    ]
+  }
+];
+
+/* --- Mensajitos que van atrás de cada foto ---
+   Si una foto no tiene su propio mensaje en Supabase (columna "mensaje"),
+   se usa esta lista en orden y vuelve a empezar cuando se acaba. */
+const MENSAJES = [
+  'Gracias por existir en mi vida, mi amor. Contigo todo es más bonito. ♥',
+  'Tu sonrisa es mi lugar favorito del mundo.',
+  'Eres mi persona favorita, hoy y todos los días.',
+  'Contigo aprendí que la felicidad cabe en los momentos más sencillos.',
+  'Cada día a tu lado es una aventura que quiero seguir viviendo.',
+  'Si pudiera elegir de nuevo, te elegiría mil veces, mi niño lindo.',
+  'Me encanta cómo se acelera mi corazón cuando te veo.',
+  'Gracias por ser mi calma, mi risa y mi hogar.',
+  'Tus abrazos son mi sitio seguro.',
+  'No sé cómo lo haces, pero siempre logras alegrarme el día.',
+  'Eres lo mejor que me ha pasado, mi amor.',
+  'Contigo hasta los momentos tontos se vuelven recuerdos hermosos.',
+  'Te amo más de lo que las palabras pueden decir, pero lo sigo intentando jejeje.',
+  'Gracias por quedarte, incluso cuando soy complicado.',
+  'Mi parte favorita del día es cuando pienso en ti.',
+  'Quiero llenarte de besitos y de días felices.',
+  'Eres mi chimo más hermoso, y no me canso de decírtelo.',
+  'Un mes contigo y siento que te conozco de toda la vida.',
+  'Si el amor tuviera un nombre, sería el tuyo.',
+  'Gracias por cada risa, cada mirada y cada abrazo.',
+  'Contigo quiero muchos, muchos, muchos meses más.',
+  'Tus ojos me dicen que todo va a estar bien.',
+  'Me haces mejor persona sin siquiera intentarlo.',
+  'Cada foto contigo es un tesoro que guardo en el corazón.',
+  'Eres mi aventura favorita, mi amor.',
+  'Gracias por hacerme sentir tan querido.',
+  'Mi corazón te eligió y no piensa cambiar de opinión.',
+  'Hoy, mañana y siempre, quiero estar a tu lado.',
+  'Prometo seguir esforzándome por verte sonreír.',
+  'Te amoooo, mi niño lindo. ♥'
+];
+
+// Respaldo: solo se usa si Supabase no responde o la tabla "fotos" está vacía
+const FOTOS = [
+  'foto1.jpg',
+  'foto2.jpg',
+  'foto3.jpg',
+  'foto4.jpg'
+];
+const MUSICA = 'musica.mp3';   // respaldo: solo suena si la tabla "canciones" está vacía
+const MENSAJE_VIDEO = 'Gracias por ser tú, mi amor. Te amo mucho. ♥';   // si un video no tiene mensaje propio
+
+// Supabase (la clave "publishable" está hecha para ir en páginas web)
+const SUPABASE_URL = 'https://btbzielwfjolpwzvztfs.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_JISQ0IpO7gdIS1X3sge0Yw_cmlQW6Mj';
+const BUCKET_FOTOS = 'fotos';
+/* ===================================================== */
+
+const $ = (id) => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+/* ---- Música ---- */
+const musica = $('musica');
+musica.src = MUSICA;
+let quiereMusica = true;
+let revelado = false;
+
+/* ---- Fotos desde Supabase ---- */
+function urlFoto(path) {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  const limpio = path.split('/').map(encodeURIComponent).join('/');
+  return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET_FOTOS}/${limpio}`;
+}
+
+async function cargarFotos() {
+  const ctrl = new AbortController();
+  const corte = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/fotos?select=path&order=orden.asc,id.asc`, {
+      headers: { apikey: SUPABASE_KEY },
+      signal: ctrl.signal
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const filas = await r.json();
+    const urls = filas.map((f) => urlFoto(f.path)).filter(Boolean);
+    return urls.length ? urls : FOTOS;
+  } catch (e) {
+    console.warn('No pude leer las fotos de Supabase, uso la lista local.', e);
+    return FOTOS;
+  } finally {
+    clearTimeout(corte);
+  }
+}
+
+/* Lectura genérica de una tabla de Supabase (misma clave y mismos headers que cargarFotos) */
+async function pedir(ruta) {
+  const ctrl = new AbortController();
+  const corte = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/${ruta}`, {
+      headers: { apikey: SUPABASE_KEY },
+      signal: ctrl.signal
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally {
+    clearTimeout(corte);
+  }
+}
+
+/* URL pública de un archivo en cualquier bucket (fotos, videos, musica) */
+function urlStorage(bucket, path) {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  const limpio = path.split('/').map(encodeURIComponent).join('/');
+  return `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${limpio}`;
+}
+
+/* Trae todo el catálogo de una vez: secciones, fotos, regalos con sus videos y canciones.
+   Cada parte tiene su propio respaldo: si una tabla no existe o falla, se usa la configuración
+   de arriba (y para las fotos, cargarFotos() de siempre). */
+async function cargarCatalogo() {
+  const [filasSec, filasFotos, filasRegalos, filasCanciones] = await Promise.all([
+    pedir('secciones?select=id,titulo&order=orden.asc,id.asc').catch(() => null),
+    pedir('fotos?select=path,seccion,mensaje&order=orden.asc,id.asc').catch(() => null),
+    pedir('regalos?select=id,titulo,videos(id,path,titulo,mensaje)&order=orden.asc,id.asc&videos.order=orden.asc,id.asc').catch(() => null),
+    pedir('canciones?select=titulo,artista,path&order=orden.asc,id.asc').catch(() => null)
+  ]);
+
+  // Secciones
+  const secs = filasSec && filasSec.length
+    ? filasSec.map((x) => ({ id: x.id, titulo: x.titulo }))
+    : SECCIONES.map((x, i) => ({ id: i + 1, titulo: x.titulo }));
+
+  // Fotos repartidas por sección.
+  //  - Si alguna foto tiene "seccion", se usa esa (sin sección = la primera).
+  //  - Si ninguna la tiene, se reparten en orden: FOTOS_X_SECCION en cada una.
+  let filas = filasFotos && filasFotos.length
+    ? filasFotos.map((f) => ({ src: urlFoto(f.path), seccion: f.seccion, mensaje: f.mensaje }))
+    : (await cargarFotos()).map((src) => ({ src, seccion: null, mensaje: null }));
+  filas = filas.filter((f) => f.src);
+  const conSeccion = filas.some((f) => f.seccion != null);
+  const indice = new Map(secs.map((x, i) => [x.id, i]));
+  const fotos = secs.map(() => []);
+  filas.forEach((f, n) => {
+    let i;
+    if (conSeccion) i = indice.has(f.seccion) ? indice.get(f.seccion) : (f.seccion == null ? 0 : -1);
+    else i = Math.min(secs.length - 1, Math.floor(n / FOTOS_X_SECCION));
+    if (i >= 0) fotos[i].push({ src: f.src, mensaje: f.mensaje || null });
+  });
+
+  // Regalos con sus videos
+  let regalos = REGALOS;
+  if (filasRegalos && filasRegalos.some((r) => (r.videos || []).length)) {
+    regalos = filasRegalos
+      .filter((r) => (r.videos || []).length)
+      .map((r) => ({
+        titulo: r.titulo,
+        videos: r.videos.map((v, k) => ({
+          src: urlStorage('videos', v.path),
+          titulo: v.titulo || `Video ${k + 1}`,
+          mensaje: v.mensaje || MENSAJE_VIDEO
+        }))
+      }));
+  }
+
+  // Canciones
+  const canciones = filasCanciones && filasCanciones.length
+    ? filasCanciones.map((c) => ({ titulo: c.titulo, artista: c.artista || '', src: urlStorage('musica', c.path) }))
+    : [{ titulo: 'Nuestra canción', artista: '', src: MUSICA }];
+
+  return { secciones: secs, fotos, regalos, canciones };
+}
+
+/* Fuentes listas antes de dibujar texto en los cuadros 3D */
+const fuentesListas = Promise.race([
+  Promise.all([
+    document.fonts ? document.fonts.load('700 40px Quicksand') : null,
+    document.fonts ? document.fonts.load('700 40px "Dancing Script"') : null
+  ]).catch(() => {}),
+  new Promise((r) => setTimeout(r, 3000))
+]);
+const catalogoPromesa = cargarCatalogo();
+
+/* ---- Visor de video ---- */
+const visor = $('visor'), video = $('video'), errorMsg = $('video-error');
+let alTerminarVideo = null;
+
+function mostrarVideo(v) {
+  errorMsg.hidden = true;
+  video.hidden = false;
+  video.src = v.src;
+  visor.hidden = false;
+  musica.pause();
+  video.play().catch(() => {});
+}
+
+function cerrarVideo() {
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  visor.hidden = true;
+  if (quiereMusica && revelado) musica.play().catch(() => {});
+}
+
+video.addEventListener('error', () => {
+  if (!video.getAttribute('src')) return;
+  video.hidden = true;
+  errorMsg.hidden = false;
+});
+// Al terminar el video: se cierra el visor y se avisa (sale el mensajito Star Wars)
+video.addEventListener('ended', () => {
+  const cb = alTerminarVideo;
+  alTerminarVideo = null;
+  cerrarVideo();
+  if (cb) cb();
+});
+$('cerrar').addEventListener('click', cerrarVideo);
+visor.addEventListener('click', (e) => { if (e.target === visor) cerrarVideo(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !visor.hidden) cerrarVideo(); });
+
+/* ---- Botón de música ---- */
+const btnMusica = $('btn-musica');
+btnMusica.addEventListener('click', () => {
+  quiereMusica = !quiereMusica;
+  btnMusica.classList.toggle('off', !quiereMusica);
+  btnMusica.setAttribute('aria-pressed', String(quiereMusica));
+  if (quiereMusica) musica.play().catch(() => {}); else musica.pause();
+});
+
+/* ---- Lista de canciones y reproductor con onda (arriba a la derecha) ----
+   Las canciones vienen de la tabla "canciones". Al terminar una pasa a la siguiente
+   y, cuando se acaba la lista, vuelve a empezar. */
+let canciones = [{ titulo: 'Nuestra canción', artista: '', src: MUSICA }];
+let iCancion = 0;
+const repTitulo = $('rep-titulo'), repArtista = $('rep-artista');
+
+function actualizarBotonMusica() {
+  btnMusica.setAttribute('aria-label', quiereMusica ? 'Pausar música' : 'Reanudar música');
+}
+btnMusica.addEventListener('click', actualizarBotonMusica);
+
+function mostrarCancion() {
+  const c = canciones[iCancion];
+  repTitulo.textContent = c.titulo;
+  repArtista.textContent = c.artista || '';
+  repArtista.hidden = !c.artista;
+  repTitulo.classList.remove('largo');
+  // si el nombre no cabe en la píldora, se desplaza como marquesina
+  requestAnimationFrame(() => {
+    repTitulo.classList.toggle('largo', repTitulo.offsetWidth > repTitulo.parentElement.clientWidth + 2);
+  });
+}
+
+function irACancion(i, reproducir) {
+  iCancion = ((i % canciones.length) + canciones.length) % canciones.length;
+  musica.src = canciones[iCancion].src;
+  mostrarCancion();
+  if (reproducir && quiereMusica && revelado && visor.hidden) musica.play().catch(() => {});
+}
+
+function configurarCanciones(lista) {
+  if (!lista || !lista.length) return;
+  canciones = lista;
+  musica.loop = canciones.length === 1;
+  $('btn-siguiente').hidden = canciones.length < 2;
+  if (!revelado) irACancion(0, false);   // si ya empezó a sonar, no se corta: la lista nueva se usa desde la siguiente
+  else mostrarCancion();
+}
+
+musica.addEventListener('ended', () => irACancion(iCancion + 1, true));
+$('btn-siguiente').addEventListener('click', () => {
+  quiereMusica = true;
+  btnMusica.classList.remove('off');
+  btnMusica.setAttribute('aria-pressed', 'true');
+  actualizarBotonMusica();
+  irACancion(iCancion + 1, true);
+});
+catalogoPromesa.then((cat) => configurarCanciones(cat.canciones));
+window.addEventListener('resize', () => { if (!$('reproductor').hidden) mostrarCancion(); });
+
+// Onda: barras que se mueven mientras suena y se aplanan al pausar
+const onda = $('onda'), octx = onda.getContext('2d');
+const NB = 16;
+const alturaBarra = new Float32Array(NB).fill(0.1);
+let energia = 0;
+function pintarOnda(ms) {
+  requestAnimationFrame(pintarOnda);
+  if ($('reproductor').hidden) return;
+  const t = ms / 1000;
+  const suena = quiereMusica && !musica.paused && !musica.ended;
+  energia += ((suena ? 1 : 0) - energia) * 0.08;
+  const W = onda.width, H = onda.height;
+  octx.clearRect(0, 0, W, H);
+  const paso = W / NB, ancho = paso * 0.56;
+  const grad = octx.createLinearGradient(0, 0, W, 0);
+  grad.addColorStop(0, '#ff7eb6');
+  grad.addColorStop(1, '#ffe28a');
+  octx.fillStyle = grad;
+  octx.shadowColor = 'rgba(255,126,182,.8)';
+  octx.shadowBlur = 10;
+  for (let i = 0; i < NB; i++) {
+    const a = 0.5 + 0.5 * Math.sin(t * 3.3 + i * 0.75);
+    const b = 0.5 + 0.5 * Math.sin(t * 5.1 - i * 1.37 + 1.7);
+    const c = 0.5 + 0.5 * Math.sin(t * 1.3 + i * 0.4);
+    const forma = 0.55 + 0.45 * Math.sin(Math.PI * (i + 0.5) / NB);   // el centro sube más: parece una onda
+    const objetivo = 0.1 + energia * forma * (0.14 + 0.82 * (0.45 * a + 0.35 * b * c + 0.2 * c));
+    alturaBarra[i] += (objetivo - alturaBarra[i]) * 0.25;
+    const h = Math.max(ancho, alturaBarra[i] * H);
+    const x = i * paso + (paso - ancho) / 2, y = (H - h) / 2;
+    octx.beginPath();
+    if (octx.roundRect) octx.roundRect(x, y, ancho, h, ancho / 2); else octx.rect(x, y, ancho, h);
+    octx.fill();
+  }
+}
+requestAnimationFrame(pintarOnda);
+
+const FINAL_HTML = $('final-texto').innerHTML;   // mensaje de aniversario (final del recorrido)
+
+/* =====================================================
+   ESCENA 3D
+   ===================================================== */
+const COLORES = [
+  ['#ff5c8a', '#ffe28a'], ['#7c5cff', '#ff9ecf'], ['#2fc4b2', '#fff0a8'],
+  ['#ff9f43', '#ffffff'], ['#4aa8ff', '#ffd1e8'], ['#e85cff', '#fff2a8']
+];
+
+/* ---------- Shaders ---------- */
+const PARTICLE_VS = /* glsl */`
+uniform float uTime, uScale, uCamZ, uWarp, uWrap, uMouseOn, uAmp, uMouseR, uL;
+uniform vec3 uMouse;
+attribute float aSeed;
+attribute float aSize;
+attribute vec3 aColor;
+varying vec3 vColor;
+varying float vAlpha, vDepth, vSpark;
+void main(){
+  vec3 p = position;
+  if (uWrap > 0.5) {
+    float top = uCamZ + 16.0;
+    p.z = top - mod(top - p.z, uL);
+  }
+  float t = uTime;
+  p += uAmp * vec3(
+    sin(t*0.45 + aSeed*17.0),
+    cos(t*0.38 + aSeed*23.0),
+    sin(t*0.30 + aSeed*31.0)
+  ) * (0.5 + fract(aSeed*7.3));
+  vec3 wp = (modelMatrix * vec4(p, 1.0)).xyz;
+  float mglow = 0.0;
+  if (uMouseOn > 0.5) {
+    vec3 d = uMouse - wp;
+    float dist = length(d);
+    mglow = exp(-(dist*dist) / (uMouseR*uMouseR));
+    vec3 dir = d / (dist + 0.001);
+    wp += dir * mglow * min(dist, 2.5) * 0.65 + cross(dir, vec3(0.0, 0.0, 1.0)) * mglow * 0.5;
+  }
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDepth = -mv.z;
+  float tw = 0.55 + 0.45 * sin(t*(1.2 + fract(aSeed*5.1)*2.0) + aSeed*40.0);
+  float s = aSize * (0.7 + 0.6*tw) * (1.0 + uWarp*2.0) * (1.0 + mglow*0.8);
+  gl_PointSize = clamp(s * uScale / max(vDepth, 0.1), 1.0, 70.0);
+  gl_Position = projectionMatrix * mv;
+  vColor = aColor * (1.0 + uWarp);
+  vAlpha = tw * (0.55 + mglow*1.4);
+  vSpark = 1.0 - step(0.17, aSize);
+}`;
+
+const PARTICLE_FS = /* glsl */`
+uniform float uFogDensity;
+uniform vec3 uFogColor;
+varying vec3 vColor;
+varying float vAlpha, vDepth, vSpark;
+void main(){
+  vec2 c = gl_PointCoord - 0.5;
+  float d = length(c);
+  if (d > 0.5) discard;
+  float core = pow(smoothstep(0.5, 0.0, d), 2.4);
+  float arm = max(
+    smoothstep(0.045, 0.0, abs(c.x)) * smoothstep(0.5, 0.05, abs(c.y)),
+    smoothstep(0.045, 0.0, abs(c.y)) * smoothstep(0.5, 0.05, abs(c.x))
+  );
+  float a = core + arm * 0.85 * vSpark;
+  float x = uFogDensity * vDepth;
+  float fog = 1.0 - exp(-x*x);
+  float near = smoothstep(0.3, 2.2, vDepth);
+  a *= vAlpha * (1.0 - fog) * near;
+  gl_FragColor = vec4(vColor * 1.25, a);
+  #include <colorspace_fragment>
+}`;
+
+const PANEL_VS = /* glsl */`
+uniform float uTime, uHover;
+uniform vec2 uHoverUV;
+varying vec2 vUv;
+varying float vDepth;
+void main(){
+  vUv = uv;
+  vec3 p = position;
+  float d = distance(uv, uHoverUV);
+  p.z += sin(d*26.0 - uTime*4.0) * exp(-d*4.0) * uHover * 0.12;
+  p.z += sin(uTime*0.8 + uv.x*3.0 + uv.y*2.0) * 0.015;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vDepth = -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+
+/* uMap = cara de adelante (la foto). uBack = cara de atrás (el mensajito). */
+const PANEL_FS = /* glsl */`
+uniform sampler2D uMap;
+uniform sampler2D uBack;
+uniform float uHasBack;
+uniform float uTime, uHover, uAspect, uPad, uReveal, uFogDensity;
+uniform vec2 uHoverUV;
+uniform vec3 uFogColor, uGlowA, uGlowB;
+varying vec2 vUv;
+varying float vDepth;
+void main(){
+  float sc = 1.0 + uPad;
+  vec2 q0 = (vUv - 0.5) * sc + 0.5;
+  vec2 hq = (uHoverUV - 0.5) * sc + 0.5;
+  vec2 q = abs(q0 - 0.5) - 0.5;
+  q.x *= uAspect;
+  float sdf = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+
+  float hd = distance(q0, hq);
+  vec2 dir = (q0 - hq) / (hd + 0.0001);
+  float ring = sin(hd*34.0 - uTime*5.0) * exp(-hd*3.2) * uHover;
+  vec2 off = dir * ring * 0.016
+           + vec2(sin(q0.y*16.0 + uTime*1.4), cos(q0.x*16.0 + uTime*1.2)) * 0.003 * uHover;
+  vec2 uv2 = clamp(q0 + off, 0.002, 0.998);
+  float ca = 0.004 * uHover;
+
+  vec3 texF = vec3(
+    texture2D(uMap, clamp(uv2 + dir*ca, 0.002, 0.998)).r,
+    texture2D(uMap, uv2).g,
+    texture2D(uMap, clamp(uv2 - dir*ca, 0.002, 0.998)).b
+  );
+  // Por detrás el cuadro se ve en espejo: se invierte X para que el texto se lea bien
+  vec2 m = vec2(1.0 - uv2.x, uv2.y);
+  vec2 dm = vec2(-dir.x, dir.y);
+  vec3 texB = vec3(
+    texture2D(uBack, clamp(m + dm*ca, 0.002, 0.998)).r,
+    texture2D(uBack, m).g,
+    texture2D(uBack, clamp(m - dm*ca, 0.002, 0.998)).b
+  );
+  vec3 tex = (gl_FrontFacing || uHasBack < 0.5) ? texF : texB;
+
+  float inside = 1.0 - smoothstep(-0.003, 0.003, sdf);
+  float gk = 0.6 + 0.9 * uHover;
+  vec3 gcol = mix(uGlowA, uGlowB, clamp(vUv.y + 0.25*sin(uTime*0.6 + vUv.x*3.0), 0.0, 1.0));
+  float line = smoothstep(0.018, 0.0, abs(sdf + 0.006));
+  float edgeFade = 1.0 - smoothstep(0.7, 1.0, max(abs(vUv.x - 0.5), abs(vUv.y - 0.5)) * 2.0);
+  float halo = exp(-max(sdf, 0.0) * 16.0) * (1.0 - inside) * gk * edgeFade;
+  float inner = smoothstep(0.1, 0.0, -sdf) * inside * 0.2 * gk;
+
+  vec3 col = tex * inside * (1.0 + 0.1*uHover) + gcol * (line*1.5 + halo*0.9 + inner);
+  float a = clamp(inside + halo*0.85 + line, 0.0, 1.0) * uReveal;
+
+  float x = uFogDensity * vDepth;
+  float fog = 1.0 - exp(-x*x);
+  col = mix(col, uFogColor, fog);
+  a *= (1.0 - fog*0.7) * smoothstep(0.7, 2.8, vDepth);
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(col, a);
+  #include <colorspace_fragment>
+}`;
+
+const BURST_VS = /* glsl */`
+uniform float uScale;
+attribute float aSize;
+attribute float aAlpha;
+attribute float aShape;
+attribute vec3 aColor;
+varying vec3 vColor;
+varying float vAlpha, vDepth, vShape;
+void main(){
+  vColor = aColor;
+  vAlpha = aAlpha;
+  vShape = aShape;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vDepth = -mv.z;
+  gl_PointSize = clamp(aSize * uScale / max(vDepth, 0.1), 1.0, 90.0);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const BURST_FS = /* glsl */`
+uniform float uFogDensity;
+varying vec3 vColor;
+varying float vAlpha, vDepth, vShape;
+void main(){
+  vec2 c = gl_PointCoord - 0.5;
+  float a;
+  if (vShape > 0.5) {
+    vec2 h = vec2(c.x*2.6, -c.y*2.6 + 0.25);
+    float f = pow(h.x*h.x + h.y*h.y - 1.0, 3.0) - h.x*h.x*h.y*h.y*h.y;
+    a = smoothstep(0.1, -0.1, f);
+  } else {
+    float d = length(c);
+    if (d > 0.5) discard;
+    float core = pow(smoothstep(0.5, 0.0, d), 2.0);
+    float arm = max(
+      smoothstep(0.05, 0.0, abs(c.x)) * smoothstep(0.5, 0.05, abs(c.y)),
+      smoothstep(0.05, 0.0, abs(c.y)) * smoothstep(0.5, 0.05, abs(c.x))
+    );
+    a = core + arm * 0.8;
+  }
+  float x = uFogDensity * vDepth;
+  float fog = 1.0 - exp(-x*x);
+  a *= vAlpha * (1.0 - fog);
+  if (a < 0.003) discard;
+  gl_FragColor = vec4(vColor * 1.3, a);
+  #include <colorspace_fragment>
+}`;
+
+async function main() {
+  const canvas = $('gl');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+  const BG = 0x050508;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(BG);
+  scene.fog = new THREE.FogExp2(BG, 0.035);
+
+  const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 140);
+
+  /* Uniforms compartidos (mismo objeto {value} en todos los materiales) */
+  const U = {
+    uTime: { value: 0 },
+    uScale: { value: 800 },
+    uCamZ: { value: 0 },
+    uWarp: { value: 0 },
+    uMouse: { value: new THREE.Vector3(0, 0, -20) },
+    uFogDensity: { value: scene.fog.density },
+    uFogColor: { value: new THREE.Color(BG) }
+  };
+
+  /* Luces (para las cajas de regalo) */
+  scene.add(new THREE.HemisphereLight(0xffd9ec, 0x2a1450, 1.1));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+  dirLight.position.set(2, 4, 3);
+  scene.add(dirLight);
+  const camLight = new THREE.PointLight(0xffb8dc, 60, 0, 2);
+  scene.add(camLight);
+
+  /* ---------- Estado ---------- */
+  const Z0 = 4;        // z de inicio de cualquier recorrido
+  const PL = 90;       // largo del campo de partículas que se recicla
+  const state = {
+    dist: 0, target: 0,
+    introOffset: 9, fovBoost: 0, kick: 0,
+    canNavigate: false
+  };
+  const fin = { open: false, pos: 0, speed: 52, suppressed: false, textH: 0, timer: 0, auto: false, doneT: 0, onClose: null };
+  const mouseT = new THREE.Vector2(0, 0);
+  const mouse = new THREE.Vector2(0, 0);
+
+  let secciones = SECCIONES.map(() => []);   // fotos por sección (se llena desde Supabase)
+  let activo = null;                          // entorno que se está viendo
+  let transitioning = false;
+  const esperar = (tl) => new Promise((res) => tl.eventCallback('onComplete', res));
+
+  /* ---------- Partículas ---------- */
+  function crearMaterialParticulas({ wrap, mouse: conMouse, amp }) {
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: U.uTime, uScale: U.uScale, uCamZ: U.uCamZ, uWarp: U.uWarp, uMouse: U.uMouse,
+        uFogDensity: U.uFogDensity, uFogColor: U.uFogColor,
+        uWrap: { value: wrap ? 1 : 0 },
+        uMouseOn: { value: conMouse ? 1 : 0 },
+        uAmp: { value: amp },
+        uMouseR: { value: 5 },
+        uL: { value: PL }
+      },
+      vertexShader: PARTICLE_VS,
+      fragmentShader: PARTICLE_FS,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+  }
+
+  const paleta = [0xff7eb6, 0xffe28a, 0xffffff, 0xc9a0ff, 0xffb3d9].map((c) => new THREE.Color(c));
+
+  function crearGeometriaParticulas(count, forma) {
+    const g = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3);
+    const seed = new Float32Array(count);
+    const size = new Float32Array(count);
+    const col = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const p = forma(i);
+      pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+      seed[i] = Math.random();
+      size[i] = p.size;
+      const c = paleta[Math.floor(Math.random() * paleta.length)];
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+    g.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+    g.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+    return g;
+  }
+
+  const pequeno = Math.min(window.innerWidth, window.innerHeight) < 700;
+  const nParticulas = pequeno ? 3800 : 7500;
+  const campo = new THREE.Points(
+    crearGeometriaParticulas(nParticulas, () => {
+      const r = Math.sqrt(Math.random()) * 26 + 0.6;
+      const a = Math.random() * Math.PI * 2;
+      const grande = Math.random() < 0.06;
+      return {
+        x: Math.cos(a) * r,
+        y: Math.sin(a) * r * 0.75,
+        z: Math.random() * PL,
+        size: grande ? rand(0.2, 0.4) : rand(0.04, 0.13)
+      };
+    }),
+    crearMaterialParticulas({ wrap: true, mouse: true, amp: 0.55 })
+  );
+  campo.frustumCulled = false;
+  scene.add(campo);
+
+  /* ---------- Texturas dibujadas con canvas ---------- */
+  const FUENTE_TITULO = '"Dancing Script", cursive';
+  const FUENTE_TEXTO = 'Quicksand, system-ui, sans-serif';
+
+  function aTextura(canvas) {
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }
+
+  function dibujarCorazon(g, cx, cy, tam, color, brillo) {
+    g.save();
+    g.translate(cx, cy);
+    g.scale(tam / 100, tam / 100);
+    g.beginPath();
+    g.moveTo(0, 30);
+    g.bezierCurveTo(-95, -30, -45, -95, 0, -45);
+    g.bezierCurveTo(45, -95, 95, -30, 0, 30);
+    g.closePath();
+    g.shadowColor = brillo || color;
+    g.shadowBlur = 40;
+    g.fillStyle = color;
+    g.fill();
+    g.restore();
+  }
+
+  function estrellitas(g, W, H, n) {
+    for (let i = 0; i < n; i++) {
+      g.fillStyle = `rgba(255,${Math.floor(rand(200, 255))},${Math.floor(rand(150, 255))},${rand(0.15, 0.8).toFixed(2)})`;
+      g.beginPath();
+      g.arc(Math.random() * W, Math.random() * H, rand(1, 3.2), 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+
+  function envolver(g, texto, maxW) {
+    const palabras = texto.split(/\s+/);
+    const lineas = [];
+    let l = '';
+    for (const w of palabras) {
+      const t = l ? l + ' ' + w : w;
+      if (g.measureText(t).width > maxW && l) { lineas.push(l); l = w; } else l = t;
+    }
+    if (l) lineas.push(l);
+    return lineas;
+  }
+
+  const placeholderTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 320;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 256, 320);
+    gr.addColorStop(0, '#3a1a5e'); gr.addColorStop(1, '#12081f');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 320);
+    dibujarCorazon(g, 128, 160, 90, 'rgba(255,126,182,.85)');
+    return aTextura(c);
+  })();
+
+  const glowTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.25, 'rgba(255,255,255,.45)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
+
+  /* Portada de cada sección (el cuadro con corazón del inicio) */
+  function texturaPortada(titulo, subtitulo, hexA, hexB) {
+    const W = 640, H = 800;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, W, H);
+    gr.addColorStop(0, '#1a0b33'); gr.addColorStop(0.55, hexA); gr.addColorStop(1, '#12081f');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.globalAlpha = 0.35; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+    estrellitas(g, W, H, 60);
+    dibujarCorazon(g, W / 2, H * 0.4, 230, 'rgba(255,255,255,.95)', hexB);
+    dibujarCorazon(g, W / 2, H * 0.4, 190, hexB, hexB);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#fff3fa';
+    g.shadowColor = hexB; g.shadowBlur = 24;
+    g.font = `700 110px ${FUENTE_TITULO}`;
+    g.fillText(titulo, W / 2, H * 0.74);
+    g.shadowBlur = 0;
+    g.font = `600 36px ${FUENTE_TEXTO}`;
+    g.fillStyle = 'rgba(255,243,250,.85)';
+    g.fillText(subtitulo, W / 2, H * 0.86);
+    return aTextura(c);
+  }
+
+  /* Póster de cada video dentro del regalo */
+  function texturaPoster(titulo, visto, hexA, hexB) {
+    const W = 1280, H = 720;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, W, H);
+    gr.addColorStop(0, '#1a0b33'); gr.addColorStop(0.5, hexA); gr.addColorStop(1, '#12081f');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.globalAlpha = 0.4; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+    estrellitas(g, W, H, 90);
+    g.save();
+    g.shadowColor = hexB; g.shadowBlur = 50;
+    g.beginPath(); g.arc(W / 2, H * 0.42, 130, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(255,255,255,.14)'; g.fill();
+    g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,.9)'; g.stroke();
+    g.restore();
+    g.beginPath();
+    g.moveTo(W / 2 - 40, H * 0.42 - 62); g.lineTo(W / 2 + 70, H * 0.42); g.lineTo(W / 2 - 40, H * 0.42 + 62);
+    g.closePath(); g.fillStyle = '#fff'; g.fill();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#fff3fa'; g.shadowColor = hexB; g.shadowBlur = 24;
+    g.font = `700 110px ${FUENTE_TITULO}`;
+    g.fillText(titulo, W / 2, H * 0.82);
+    if (visto) dibujarCorazon(g, W - 130, 120, 110, '#ff7eb6');
+    return aTextura(c);
+  }
+
+  /* Mensajito que va atrás de cada foto */
+  function texturaMensaje(texto, aspect) {
+    const H = 720;
+    const W = Math.round(clamp(H * aspect, 520, 1100));
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, W, H);
+    gr.addColorStop(0, '#2a0f45'); gr.addColorStop(0.55, '#4a1456'); gr.addColorStop(1, '#140a2e');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    estrellitas(g, W, H, 50);
+    dibujarCorazon(g, W / 2, H * 0.17, 74, '#ff7eb6');
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const maxW = W * 0.8, maxH = H * 0.5;
+    let fs = Math.round(H * 0.075), lineas;
+    for (; fs >= 22; fs -= 2) {
+      g.font = `700 ${fs}px ${FUENTE_TEXTO}`;
+      lineas = envolver(g, texto, maxW);
+      if (lineas.length * fs * 1.4 <= maxH) break;
+    }
+    g.fillStyle = '#fff3fa';
+    g.shadowColor = 'rgba(255,126,182,.8)'; g.shadowBlur = 14;
+    const alto = lineas.length * fs * 1.4;
+    lineas.forEach((l, i) => g.fillText(l, W / 2, H * 0.55 - alto / 2 + (i + 0.5) * fs * 1.4));
+    g.shadowBlur = 0;
+    g.font = `600 ${Math.round(H * 0.05)}px ${FUENTE_TEXTO}`;
+    g.fillStyle = 'rgba(255,226,138,.85)';
+    g.fillText('♥ ♥ ♥', W / 2, H * 0.92);
+    return aTextura(c);
+  }
+
+  /* ---------- Paneles (cuadros 3D) ---------- */
+  const loader = new THREE.TextureLoader();
+  loader.setCrossOrigin('anonymous');
+  const panelGeo = new THREE.PlaneGeometry(1, 1, 40, 40);
+  const PAD = 0.5;
+
+  function esRetrato() { return window.innerWidth / window.innerHeight < 0.85; }
+
+  function aplicarEscala(p) {
+    const retrato = esRetrato();
+    const H0 = retrato ? p.H0p : p.H0;
+    const maxW = retrato ? p.maxWp : p.maxW;
+    const H = Math.min(H0, maxW / p.aspect);
+    p.mesh.scale.set(H * p.aspect * (1 + PAD), H * (1 + PAD), 1);
+  }
+
+  function crearPanel(env, o) {
+    const u = {
+      uMap: { value: placeholderTex },
+      uBack: { value: placeholderTex },
+      uHasBack: { value: 0 },
+      uTime: U.uTime,
+      uHover: { value: 0 },
+      uHoverUV: { value: new THREE.Vector2(0.5, 0.5) },
+      uAspect: { value: 0.8 },
+      uPad: { value: PAD },
+      uReveal: { value: 0 },
+      uFogDensity: U.uFogDensity,
+      uFogColor: U.uFogColor,
+      uGlowA: { value: new THREE.Color(o.glowA || 0xff7eb6) },
+      uGlowB: { value: new THREE.Color(o.glowB || 0xffe28a) }
+    };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: u,
+      vertexShader: PANEL_VS,
+      fragmentShader: PANEL_FS,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const mesh = new THREE.Mesh(panelGeo, mat);
+    mesh.visible = true;
+    env.group.add(mesh);
+    env.targets.push(mesh);
+    const p = {
+      env, k: o.k, mesh, u, aspect: o.aspect || 0.8,
+      base: new THREE.Vector3(), baseYaw: 0, flip: 0, flipOn: !!o.flip,
+      onClick: o.onClick || null,
+      H0: o.H0 || 3.4, H0p: o.H0p || 3.0, maxW: o.maxW || 5.2, maxWp: o.maxWp || 3.0,
+      loadStarted: false, iniciarCarga: null
+    };
+    p.setFront = (tex, aspect) => {
+      u.uMap.value = tex;
+      if (aspect) { p.aspect = aspect; u.uAspect.value = aspect; }
+      aplicarEscala(p);
+    };
+    p.setBack = (tex) => { u.uBack.value = tex; u.uHasBack.value = 1; };
+    p.setFront(o.front || placeholderTex, p.aspect);
+    mesh.userData.panel = p;
+    env.panels.push(p);
+    return p;
+  }
+
+  /* Etiquetas HTML ancladas a un objeto 3D */
+  function etiqueta(env, obj, off, texto) {
+    const el = document.createElement('div');
+    el.className = 'etq';
+    el.textContent = texto;
+    document.body.appendChild(el);
+    const l = { obj, off, el };
+    env.labels.push(l);
+    return l;
+  }
+
+  /* ---------- Regalos 3D (en el inicio) ---------- */
+  const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  const hitGeo = new THREE.SphereGeometry(0.95, 12, 12);
+
+  function crearRegalo3D(env, i, r) {
+    const [h1, h2] = COLORES[i % COLORES.length];
+    const c1 = new THREE.Color(h1), c2 = new THREE.Color(h2);
+    const group = new THREE.Group();
+
+    const matBody = new THREE.MeshStandardMaterial({ color: c1, roughness: 0.38, metalness: 0.15, emissive: c1, emissiveIntensity: 0.28 });
+    const matRib = new THREE.MeshStandardMaterial({ color: c2, roughness: 0.25, metalness: 0.5, emissive: c2, emissiveIntensity: 0.55 });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1, 0.78, 1), matBody);
+    body.position.y = -0.2;
+    const bandX = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 1.02), matRib);
+    const bandZ = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.8, 0.2), matRib);
+    bandX.position.y = bandZ.position.y = -0.2;
+
+    const lidY = 0.19;
+    const lid = new THREE.Group();
+    lid.position.y = lidY;
+    const lidBox = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.26, 1.12), matBody);
+    lidBox.position.y = 0.13;
+    const ribLX = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.28, 1.14), matRib);
+    const ribLZ = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.28, 0.2), matRib);
+    ribLX.position.y = ribLZ.position.y = 0.13;
+    const lazoGeo = new THREE.TorusGeometry(0.2, 0.07, 10, 24);
+    const lazoA = new THREE.Mesh(lazoGeo, matRib);
+    const lazoB = new THREE.Mesh(lazoGeo, matRib);
+    lazoA.position.set(-0.2, 0.5, 0); lazoA.rotation.set(0, 0.5, 0.6); lazoA.scale.y = 1.3;
+    lazoB.position.set(0.2, 0.5, 0); lazoB.rotation.set(0, -0.5, -0.6); lazoB.scale.y = 1.3;
+    const nudo = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), matRib);
+    nudo.position.y = 0.46;
+    lid.add(lidBox, ribLX, ribLZ, lazoA, lazoB, nudo);
+
+    const hit = new THREE.Mesh(hitGeo, hitMat);
+
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex, color: c2, transparent: true, opacity: 0.5,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    glow.scale.setScalar(3.6);
+
+    const chispas = new THREE.Points(
+      crearGeometriaParticulas(36, () => {
+        const rad = rand(0.9, 1.7), a = Math.random() * Math.PI * 2, b = Math.acos(rand(-1, 1));
+        return { x: Math.sin(b) * Math.cos(a) * rad, y: Math.cos(b) * rad, z: Math.sin(b) * Math.sin(a) * rad, size: rand(0.05, 0.12) };
+      }),
+      crearMaterialParticulas({ wrap: false, mouse: false, amp: 0.28 })
+    );
+    chispas.frustumCulled = false;
+
+    group.add(body, bandX, bandZ, lid, hit, glow, chispas);
+    group.scale.setScalar(0.0001);
+    env.group.add(group);
+
+    const g = {
+      i, regalo: r, group, lid, lidY, glow, matBody,
+      colors: [c1, c2], base: new THREE.Vector3(),
+      reveal: 0, hov: 0, busy: false, seen: false
+    };
+    g.label = etiqueta(env, group, 1.15, `${r.titulo} · toca para abrir ✨`);
+    hit.userData.gift = g;
+    env.targets.push(hit);
+    return g;
+  }
+
+  /* ---------- Entornos ---------- */
+  function crearEntorno(id, o) {
+    const group = new THREE.Group();
+    group.visible = false;
+    scene.add(group);
+    return Object.assign({
+      id, group, panels: [], gifts: [], targets: [], labels: [],
+      pathLen: 1, S: 7.5, speed: 1, R: 3.3, Rp: 1.15, restore: 0, tipo: '', titulo: '',
+      pista: '', contador: () => ''
+    }, o);
+  }
+
+  function layoutEnv(env) {
+    const retrato = esRetrato();
+    const R = retrato ? env.Rp : env.R;
+    const Ay = retrato ? 0.75 : 1.2;
+    env.panels.forEach((p) => {
+      const k = p.k, side = k % 2 ? 1 : -1;
+      const x = side * R * (0.85 + 0.3 * Math.sin(k * 1.3));
+      const y = Math.sin(k * 1.9) * Ay;
+      p.base.set(x, y, -(k + 1) * env.S);
+      p.baseYaw = -side * 0.32;
+      p.mesh.position.copy(p.base);
+      p.mesh.rotation.set(-y * 0.03, p.baseYaw + p.flip * Math.PI, Math.sin(k * 2.1) * 0.06);
+      aplicarEscala(p);
+    });
+    const G = env.gifts.length, N = env.panels.length;
+    env.gifts.forEach((g, i) => {
+      const kk = Math.min(N - 1, Math.floor(((i + 1) * N) / (G + 1)));
+      const side = i % 2 ? 1 : -1;
+      g.base.set(side * (retrato ? 0.8 : 1.5), -0.45, -(kk + 1.5) * env.S);
+      g.group.position.copy(g.base);
+    });
+  }
+
+  /* Inicio: 4 cuadros (secciones) + 2 regalos */
+  let hub = null;
+  function construirHub() {
+    const env = crearEntorno('hub', { tipo: 'hub', S: 7.5, speed: 1 });
+    env.pista = 'Rueda del ratón o desliza para avanzar · toca un cuadro para entrar ✨';
+    SECCIONES.forEach((s, i) => {
+      const [a, b] = COLORES[i % COLORES.length];
+      const n = secciones[i].length;
+      const p = crearPanel(env, {
+        k: i, aspect: 0.8, glowA: b, glowB: a,
+        front: texturaPortada(s.titulo, n ? `${n} ${n === 1 ? 'foto' : 'fotos'}` : 'toca para entrar', a, b),
+        onClick: () => entrarSeccion(i)
+      });
+      p.label = etiqueta(env, p.mesh, 2.0, `${s.titulo} · toca para entrar ✨`);
+    });
+    REGALOS.forEach((r, i) => { env.gifts.push(crearRegalo3D(env, i, r)); });
+    env.pathLen = Z0 + (SECCIONES.length + 1.2) * env.S;
+    env.contador = (k) => `Sección ${k + 1} / ${SECCIONES.length}`;
+    layoutEnv(env);
+    return env;
+  }
+
+  /* Sección de fotos: túnel con las fotos; cada una gira y muestra un mensajito atrás */
+  const entSecciones = [];
+  function construirSeccion(i) {
+    const s = SECCIONES[i];
+    const env = crearEntorno('seccion' + i, { tipo: 'seccion', S: 6, speed: 2.2, titulo: s.titulo });
+    env.pista = 'Arrastra o desliza para avanzar · cada foto guarda un mensajito ♥';
+    let fotos = secciones[i];
+    if (!fotos.length) fotos = [{ src: null, mensaje: 'Aquí van a vivir las fotos de esta sección ♥' }];
+    fotos.forEach((f, k) => {
+      const p = crearPanel(env, { k, flip: true });
+      const msg = f.mensaje || MENSAJES[(i * FOTOS_X_SECCION + k) % MENSAJES.length];
+      const ponerMensaje = () => fuentesListas.then(() => p.setBack(texturaMensaje(msg, p.aspect)));
+      p.iniciarCarga = () => {
+        if (p.loadStarted) return;
+        p.loadStarted = true;
+        if (!f.src) { ponerMensaje(); return; }
+        loader.load(
+          f.src,
+          (tex) => {
+            const img = tex.image;
+            const w = img.naturalWidth || img.width;
+            const h = img.naturalHeight || img.height;
+            const mayor = Math.max(w, h);
+            if (mayor > 1280) {
+              const r = 1280 / mayor;
+              const c = document.createElement('canvas');
+              c.width = Math.round(w * r); c.height = Math.round(h * r);
+              c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+              tex.image = c;
+            }
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = 4;
+            tex.needsUpdate = true;
+            p.setFront(tex, w / h);
+            ponerMensaje();
+          },
+          undefined,
+          (err) => { console.warn('No pude cargar la foto', f.src, err); ponerMensaje(); }
+        );
+      };
+    });
+    env.pathLen = Z0 + (fotos.length + 1.2) * env.S;
+    env.contador = (k) => `Foto ${k + 1} / ${fotos.length}`;
+    layoutEnv(env);
+    return env;
+  }
+
+  /* Dentro de un regalo: 2 videos como pantallas flotantes */
+  const entRegalos = [];
+  function construirRegalo(i) {
+    const r = REGALOS[i];
+    const env = crearEntorno('regalo' + i, { tipo: 'regalo', S: 9, speed: 1.4, R: 3.1, Rp: 1.4, titulo: r.titulo });
+    env.pista = 'Avanza y toca un video para verlo ▶';
+    env.vistos = new Set();
+    const [a, b] = COLORES[i % COLORES.length];
+    r.videos.forEach((v, k) => {
+      const p = crearPanel(env, {
+        k, aspect: 16 / 9, glowA: b, glowB: a,
+        front: texturaPoster(v.titulo, false, a, b),
+        H0: 3.2, H0p: 2.2, maxW: 5.6, maxWp: 3.4,
+        onClick: () => reproducirVideoRegalo(env, i, k)
+      });
+      p.poster = { a, b };
+      p.label = etiqueta(env, p.mesh, 2.1, `${v.titulo} · toca para reproducir ▶`);
+    });
+    env.pathLen = Z0 + (r.videos.length + 1.0) * env.S;
+    env.contador = (k) => `Video ${k + 1} / ${r.videos.length}`;
+    layoutEnv(env);
+    return env;
+  }
+
+  function entrarSeccion(i) {
+    if (!entSecciones[i]) entSecciones[i] = construirSeccion(i);
+    irAEntorno(entSecciones[i]);
+  }
+  function entrarRegalo(i) {
+    if (!entRegalos[i]) entRegalos[i] = construirRegalo(i);
+    irAEntorno(entRegalos[i]);
+  }
+  const todosLosEntornos = () => [hub, ...entSecciones, ...entRegalos].filter(Boolean);
+
+  /* ---------- Explosión de partículas ---------- */
+  const burstMat = new THREE.ShaderMaterial({
+    uniforms: { uScale: U.uScale, uFogDensity: U.uFogDensity },
+    vertexShader: BURST_VS,
+    fragmentShader: BURST_FS,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  const bursts = [];
+
+  function lanzarBurst(origen, colores) {
+    const n = 150;
+    const pos = new Float32Array(n * 3);
+    const vel = new Float32Array(n * 3);
+    const size = new Float32Array(n);
+    const alpha = new Float32Array(n);
+    const col = new Float32Array(n * 3);
+    const shape = new Float32Array(n);
+    const base = [...colores, new THREE.Color(0xffffff), new THREE.Color(0xff9ecf)];
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = origen.x; pos[i * 3 + 1] = origen.y; pos[i * 3 + 2] = origen.z;
+      const a = Math.random() * Math.PI * 2, b = Math.acos(rand(-1, 1)), sp = rand(1.2, 5.5);
+      vel[i * 3] = Math.sin(b) * Math.cos(a) * sp;
+      vel[i * 3 + 1] = Math.cos(b) * sp + 1.2;
+      vel[i * 3 + 2] = Math.sin(b) * Math.sin(a) * sp;
+      shape[i] = Math.random() < 0.3 ? 1 : 0;
+      size[i] = shape[i] ? rand(0.2, 0.38) : rand(0.1, 0.3);
+      alpha[i] = 1;
+      const c = base[i % base.length];
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    const geo = new THREE.BufferGeometry();
+    const posAttr = new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage);
+    const alphaAttr = new THREE.BufferAttribute(alpha, 1).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('position', posAttr);
+    geo.setAttribute('aAlpha', alphaAttr);
+    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('aShape', new THREE.BufferAttribute(shape, 1));
+    const pts = new THREE.Points(geo, burstMat);
+    pts.frustumCulled = false;
+    scene.add(pts);
+    bursts.push({ pts, geo, pos, vel, alpha, posAttr, alphaAttr, n, life: 0, max: 2.3 });
+  }
+
+  function actualizarBursts(dt) {
+    for (let b = bursts.length - 1; b >= 0; b--) {
+      const o = bursts[b];
+      o.life += dt;
+      const t = o.life / o.max;
+      const drag = Math.max(0, 1 - dt * 1.6);
+      for (let i = 0; i < o.n; i++) {
+        o.vel[i * 3] *= drag; o.vel[i * 3 + 1] = o.vel[i * 3 + 1] * drag - dt * 0.6; o.vel[i * 3 + 2] *= drag;
+        o.pos[i * 3] += o.vel[i * 3] * dt;
+        o.pos[i * 3 + 1] += o.vel[i * 3 + 1] * dt;
+        o.pos[i * 3 + 2] += o.vel[i * 3 + 2] * dt;
+        const flick = 0.75 + 0.25 * Math.sin(o.life * 18 + i);
+        o.alpha[i] = Math.pow(Math.max(0, 1 - t), 1.5) * flick;
+      }
+      o.posAttr.needsUpdate = true;
+      o.alphaAttr.needsUpdate = true;
+      if (t >= 1) {
+        scene.remove(o.pts);
+        o.geo.dispose();
+        bursts.splice(b, 1);
+      }
+    }
+  }
+
+  /* ---------- Abrir un regalo (desde el inicio) ---------- */
+  const tmpV = new THREE.Vector3();
+  function abrirRegalo3D(g) {
+    if (g.busy || transitioning) return;
+    g.busy = true;
+    g.group.getWorldPosition(tmpV);
+    lanzarBurst(tmpV, g.colors);
+    gsap.to(g.lid.position, { y: g.lidY + 0.85, duration: 0.4, ease: 'back.out(2.2)' });
+    gsap.to(g.lid.rotation, { z: -0.55, duration: 0.4 });
+    gsap.fromTo(state, { kick: 0 }, { kick: 1, duration: 0.25, yoyo: true, repeat: 1, ease: 'power2.out' });
+    setTimeout(() => {
+      entrarRegalo(g.i);
+      g.busy = false;
+      gsap.to(g.lid.position, { y: g.lidY, duration: 0.5, delay: 1.0 });
+      gsap.to(g.lid.rotation, { z: 0, duration: 0.5, delay: 1.0 });
+    }, 700);
+  }
+
+  /* ---------- Videos dentro de un regalo ---------- */
+  function reproducirVideoRegalo(env, iRegalo, iVideo) {
+    if (transitioning || fin.open || !visor.hidden) return;
+    const v = REGALOS[iRegalo].videos[iVideo];
+    alTerminarVideo = () => {
+      // marcar como visto: corazón en el póster y en la etiqueta
+      const p = env.panels[iVideo];
+      env.vistos.add(iVideo);
+      p.setFront(texturaPoster(v.titulo, true, p.poster.a, p.poster.b), 16 / 9);
+      p.label.el.classList.add('visto');
+      if (env.vistos.size >= REGALOS[iRegalo].videos.length && hub) {
+        const g = hub.gifts[iRegalo];
+        g.seen = true; g.label.el.classList.add('visto'); g.matBody.emissiveIntensity = 0.6;
+      }
+      abrirFinal(`<h2>${v.titulo}</h2><p>${v.mensaje}</p><p class="corazon">♥</p>`, {
+        auto: true, volver: '‹ Volver al regalo'
+      });
+    };
+    mostrarVideo(v);
+  }
+
+  /* ---------- Mensaje tipo Star Wars ---------- */
+  function abrirFinal(html, { auto = false, volver = '‹ Volver al recorrido', onClose = null } = {}) {
+    if (fin.open) return;
+    $('final-texto').innerHTML = html;
+    $('final-volver').textContent = volver;
+    fin.open = true;
+    fin.pos = 0; fin.auto = auto; fin.onClose = onClose; fin.doneT = 0;
+    fin.textH = $('final-texto').offsetHeight;
+    $('final-texto').style.transform = 'translate3d(0,0,0)';
+    $('final').classList.add('on');
+    $('final').setAttribute('aria-hidden', 'false');
+    $('hud').classList.remove('on');
+  }
+  function cerrarFinal() {
+    if (!fin.open) return;
+    fin.open = false;
+    fin.timer = 0;
+    $('final').classList.remove('on');
+    $('final').setAttribute('aria-hidden', 'true');
+    const cb = fin.onClose;
+    fin.onClose = null;
+    if (cb) cb();
+    $('hud').classList.add('on');
+  }
+  $('final-volver').addEventListener('click', cerrarFinal);
+
+  // Final del recorrido del inicio: mensaje de aniversario
+  function abrirFinalAniversario() {
+    abrirFinal(FINAL_HTML, {
+      volver: '‹ Volver al recorrido',
+      onClose: () => {
+        fin.suppressed = true;
+        gsap.killTweensOf(state, 'target');
+        state.target = Math.max(0, hub.pathLen - 8);
+      }
+    });
+  }
+
+  $('ir-final').addEventListener('click', () => {
+    if (!state.canNavigate || !activo || activo.tipo !== 'hub') return;
+    fin.suppressed = false;
+    ocultarPista();
+    gsap.killTweensOf(state, 'target');
+    gsap.to(state, { target: activo.pathLen, duration: 3.2, ease: 'power2.inOut' });
+  });
+  $('volver').addEventListener('click', () => volverAlInicio());
+
+  function volverAlInicio() {
+    if (!state.canNavigate || !activo || activo.tipo === 'hub') return;
+    irAEntorno(hub);
+  }
+
+  /* ---------- Cambio de entorno (transición cinematográfica) ---------- */
+  function actualizarHUDEntorno() {
+    const esHub = activo.tipo === 'hub';
+    $('ir-final').hidden = !esHub;
+    $('volver').hidden = esHub;
+    const t = $('titulo-env');
+    t.hidden = esHub;
+    t.textContent = activo.titulo;
+    const pista = $('pista-scroll');
+    pista.textContent = activo.pista;
+    pista.classList.remove('oculta');
+  }
+
+  async function irAEntorno(destino) {
+    if (transitioning || !destino || destino === activo) return;
+    transitioning = true;
+    state.canNavigate = false;
+    $('hud').classList.remove('on');
+    activo.labels.forEach((l) => { l.el.style.opacity = '0'; });
+
+    const salida = gsap.timeline();
+    salida.to(state, { fovBoost: 30, duration: 0.9, ease: 'power2.in' }, 0)
+      .to(U.uWarp, { value: 1, duration: 0.9, ease: 'power2.in' }, 0)
+      .to('#fundido', { opacity: 1, duration: 0.55, ease: 'power2.in' }, 0.4);
+    await esperar(salida);
+
+    if (activo.tipo === 'hub') activo.restore = state.dist;
+    activo.group.visible = false;
+    activo = destino;
+    destino.group.visible = true;
+    const d0 = destino.restore || 0;
+    state.dist = d0; state.target = d0;
+    state.introOffset = 8;
+    fin.timer = 0;
+    actualizarHUDEntorno();
+    destino.panels.forEach((p) => { p.u.uReveal.value = 0; });
+    destino.gifts.forEach((g) => { g.reveal = 0; });
+
+    const entrada = gsap.timeline();
+    entrada.to('#fundido', { opacity: 0, duration: 0.8, ease: 'power2.out' }, 0.1)
+      .to(state, { introOffset: 0, duration: 2.6, ease: 'power3.out' }, 0)
+      .to(state, { fovBoost: 0, duration: 1.8, ease: 'power2.out' }, 0.1)
+      .to(U.uWarp, { value: 0, duration: 1.8, ease: 'power2.out' }, 0.1);
+    destino.panels.forEach((p, i) => {
+      if (i < 8) entrada.to(p.u.uReveal, { value: 1, duration: 1.2, ease: 'power2.out' }, 0.4 + i * 0.15);
+      else p.u.uReveal.value = 1;
+    });
+    destino.gifts.forEach((g, i) => {
+      entrada.to(g, { reveal: 1, duration: 1.4, ease: 'elastic.out(1,0.6)' }, 0.8 + i * 0.25);
+    });
+    await esperar(entrada);
+
+    state.canNavigate = true;
+    $('hud').classList.add('on');
+    transitioning = false;
+  }
+
+  /* ---------- Entrada: rueda, arrastre, teclado ---------- */
+  function ocultarPista() { $('pista-scroll').classList.add('oculta'); }
+
+  function avanzar(u) {
+    if (fin.open) { fin.pos = Math.max(0, fin.pos + u * 40); return; }
+    if (!state.canNavigate || !activo) return;
+    gsap.killTweensOf(state, 'target');
+    state.target = clamp(state.target + u * activo.speed, 0, activo.pathLen);
+    ocultarPista();
+  }
+
+  window.addEventListener('wheel', (e) => {
+    if (!visor.hidden) return;
+    e.preventDefault();
+    const dy = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+    avanzar(dy * 0.012);
+  }, { passive: false });
+
+  window.addEventListener('keydown', (e) => {
+    if (!visor.hidden) return;
+    if (e.key === 'Escape') {
+      if (fin.open) cerrarFinal(); else volverAlInicio();
+      return;
+    }
+    const k = e.key;
+    if (k === 'ArrowDown' || k === 'ArrowRight' || k === 'PageDown' || k === ' ') { e.preventDefault(); avanzar(4); }
+    else if (k === 'ArrowUp' || k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); avanzar(-4); }
+    else if (k === 'Home' && state.canNavigate && !fin.open) { gsap.killTweensOf(state, 'target'); state.target = 0; }
+    else if (k === 'End' && state.canNavigate && !fin.open && activo && activo.tipo === 'hub') { $('ir-final').click(); }
+  });
+
+  const raycaster = new THREE.Raycaster();
+  const ptr = { ndc: new THREE.Vector2(9, 9), inside: false, down: false, sx: 0, sy: 0, lastX: 0, lastY: 0, moved: 0, t0: 0 };
+
+  function setNDC(e) {
+    ptr.ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    ptr.down = true; ptr.sx = e.clientX; ptr.sy = e.clientY; ptr.lastX = e.clientX; ptr.lastY = e.clientY;
+    ptr.moved = 0; ptr.t0 = performance.now();
+    setNDC(e);
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    setNDC(e);
+    ptr.inside = true;
+    mouseT.set(ptr.ndc.x, ptr.ndc.y);
+    if (ptr.down) {
+      const dy = ptr.lastY - e.clientY;
+      const dx = ptr.lastX - e.clientX;
+      ptr.lastY = e.clientY; ptr.lastX = e.clientX;
+      ptr.moved = Math.hypot(e.clientX - ptr.sx, e.clientY - ptr.sy);
+      if (ptr.moved > 6) avanzar((dy + dx * 0.8) * 0.03);   // arrastrar hacia arriba o hacia la izquierda avanza
+    }
+  });
+
+  function pulsar(h) {
+    if (!h) return;
+    const o = h.object.userData;
+    if (o.gift) abrirRegalo3D(o.gift);
+    else if (o.panel && o.panel.onClick) o.panel.onClick();
+  }
+
+  canvas.addEventListener('pointerup', (e) => {
+    const eraToque = ptr.down && ptr.moved < 8 && performance.now() - ptr.t0 < 700;
+    ptr.down = false;
+    if (e.pointerType !== 'mouse') ptr.inside = false;
+    if (eraToque && state.canNavigate && activo && !fin.open && visor.hidden) {
+      setNDC(e);
+      raycaster.setFromCamera(ptr.ndc, camera);
+      pulsar(raycaster.intersectObjects(activo.targets, false).find((x) => x.distance > 1.8));
+    }
+  });
+  canvas.addEventListener('pointercancel', () => { ptr.down = false; ptr.inside = false; });
+  canvas.addEventListener('pointerleave', () => { ptr.inside = false; });
+
+  /* ---------- Tamaño ---------- */
+  function baseFov() { return window.innerWidth / window.innerHeight < 0.85 ? 72 : 58; }
+  function onResize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.fov = baseFov();
+    camera.updateProjectionMatrix();
+    todosLosEntornos().forEach(layoutEnv);
+  }
+  window.addEventListener('resize', onResize);
+  onResize();
+
+  /* ---------- Construir el inicio cuando ya están las fotos ---------- */
+  const mundoListo = Promise.all([catalogoPromesa, fuentesListas]).then(([cat]) => {
+    SECCIONES = cat.secciones;
+    REGALOS = cat.regalos;
+    secciones = cat.fotos;
+    hub = construirHub();
+    hub.group.visible = true;
+    activo = hub;
+    onResize();
+  });
+
+  /* ---------- Empezar aventura ---------- */
+  $('empezar').addEventListener('click', async () => {
+    $('empezar').disabled = true;
+
+    // Música: arranca con este toque
+    musica.muted = false;
+    musica.volume = 0.8;
+    revelado = true;
+    btnMusica.hidden = false;
+    $('reproductor').hidden = false;
+    mostrarCancion();   // medir el nombre ahora que la píldora es visible
+    if (quiereMusica) musica.play().catch(() => {});
+
+    gsap.to('#hero', {
+      opacity: 0, scale: 1.15, filter: 'blur(14px)', duration: 1.4, ease: 'power2.in',
+      onComplete: () => { $('hero').hidden = true; }
+    });
+
+    await mundoListo;
+    actualizarHUDEntorno();
+
+    const tl = gsap.timeline({
+      onComplete: () => {
+        state.canNavigate = true;
+        $('hud').classList.add('on');
+      }
+    });
+    tl.to(state, { introOffset: 0, duration: 3.6, ease: 'power3.inOut' }, 0.3)
+      .to(state, { fovBoost: 24, duration: 1.6, ease: 'power2.in' }, 0.3)
+      .to(state, { fovBoost: 0, duration: 2.0, ease: 'power2.out' }, 1.9)
+      .to(U.uWarp, { value: 1, duration: 1.4, ease: 'power2.in' }, 0.3)
+      .to(U.uWarp, { value: 0, duration: 2.0, ease: 'power2.out' }, 1.7);
+    hub.panels.forEach((p, i) => {
+      tl.to(p.u.uReveal, { value: 1, duration: 1.4, ease: 'power2.out' }, 1.0 + i * 0.2);
+    });
+    hub.gifts.forEach((g, i) => {
+      tl.to(g, { reveal: 1, duration: 1.4, ease: 'elastic.out(1,0.6)' }, 2.2 + i * 0.25);
+    });
+  });
+
+  /* ---------- Bucle de render ---------- */
+  const clock = new THREE.Clock();
+  const rayPos = new THREE.Vector3();
+  const lookAtV = new THREE.Vector3();
+  const proj = new THREE.Vector3();
+  let ultimoK = -1, ultimoEnv = null;
+
+  function frame() {
+    requestAnimationFrame(frame);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const t = (U.uTime.value += dt);
+
+    // Progreso suavizado
+    state.dist += (state.target - state.dist) * (1 - Math.exp(-dt * 4.2));
+
+    // Ratón suavizado
+    mouse.x += (mouseT.x - mouse.x) * (1 - Math.exp(-dt * 4));
+    mouse.y += (mouseT.y - mouse.y) * (1 - Math.exp(-dt * 4));
+
+    // Cámara
+    const camZ = Z0 - state.dist + state.introOffset;
+    camera.position.set(
+      Math.sin(t * 0.27) * 0.22 + mouse.x * 0.55,
+      Math.cos(t * 0.21) * 0.16 + mouse.y * 0.35,
+      camZ
+    );
+    lookAtV.set(mouse.x * 1.2 + Math.sin(t * 0.15) * 0.3, mouse.y * 0.7, camZ - 10);
+    camera.lookAt(lookAtV);
+    camera.rotateZ(Math.sin(t * 0.2) * 0.012 - mouse.x * 0.02);
+
+    const fov = baseFov() + state.fovBoost + state.kick * 6;
+    if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    U.uScale.value = (window.innerHeight * renderer.getPixelRatio()) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+    U.uCamZ.value = camZ;
+    camLight.position.set(camera.position.x, camera.position.y + 1, camZ + 1.5);
+
+    // Punto de atracción del cursor en el espacio
+    raycaster.setFromCamera(mouseT, camera);
+    rayPos.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, 9);
+    U.uMouse.value.lerp(rayPos, 1 - Math.exp(-dt * 6));
+
+    if (activo) {
+      // Hover (paneles y regalos del entorno activo)
+      let hovGift = null, hovPanel = null;
+      if (state.canNavigate && !fin.open && visor.hidden && ptr.inside && !ptr.down) {
+        raycaster.setFromCamera(ptr.ndc, camera);
+        const h = raycaster.intersectObjects(activo.targets, false).find((x) => x.distance > 1.8);
+        if (h) {
+          if (h.object.userData.gift) hovGift = h.object.userData.gift;
+          else if (h.object.userData.panel) { hovPanel = h.object.userData.panel; hovPanel.u.uHoverUV.value.copy(h.uv); }
+        }
+      }
+      const clicable = hovGift || (hovPanel && hovPanel.onClick);
+      canvas.style.cursor = clicable ? 'pointer' : (ptr.down ? 'grabbing' : '');
+
+      activo.panels.forEach((p) => {
+        // Las fotos se cargan cuando la cámara se acerca
+        if (p.iniciarCarga && !p.loadStarted && camZ - p.base.z < 55) p.iniciarCarga();
+        const tgt = p === hovPanel ? 1 : 0;
+        p.u.uHover.value += (tgt - p.u.uHover.value) * (1 - Math.exp(-dt * 6));
+        p.mesh.position.y = p.base.y + Math.sin(t * 0.6 + p.k * 1.3) * 0.08;
+        // Giro de la foto al acercarse: muestra el mensajito de atrás
+        if (p.flipOn) {
+          const dz = camZ - p.base.z;
+          const objetivo = 1 - smooth(4.5, 11, dz);
+          p.flip += (objetivo - p.flip) * (1 - Math.exp(-dt * 7));
+        }
+        p.mesh.rotation.y = p.baseYaw + p.flip * Math.PI;
+      });
+
+      activo.gifts.forEach((g) => {
+        g.hov += ((g === hovGift ? 1 : 0) - g.hov) * (1 - Math.exp(-dt * 8));
+        g.group.rotation.y += dt * 0.6;
+        g.group.position.y = g.base.y + Math.sin(t * 1.1 + g.i * 2) * 0.18;
+        g.group.scale.setScalar(Math.max(0.0001, g.reveal * (1 + 0.18 * g.hov)));
+        g.glow.material.opacity = (0.4 + 0.15 * Math.sin(t * 2 + g.i)) * (0.7 + 0.8 * g.hov) * g.reveal;
+      });
+
+      // Etiquetas HTML ancladas
+      activo.labels.forEach((l) => {
+        proj.copy(l.obj.position); proj.y += l.off;
+        const dz = camZ - proj.z;
+        proj.project(camera);
+        const visible = state.canNavigate && !fin.open && visor.hidden && proj.z < 1 && dz > 1.2 && dz < 18;
+        if (visible) {
+          const sx = clamp((proj.x * 0.5 + 0.5) * window.innerWidth, 90, window.innerWidth - 90);
+          const sy = clamp((-proj.y * 0.5 + 0.5) * window.innerHeight, 40, window.innerHeight - 120);
+          l.el.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-50%)`;
+          l.el.style.opacity = String(clamp(1 - (dz - 8) / 8, 0, 1) * (l.el.classList.contains('visto') ? 0.7 : 1));
+        } else {
+          l.el.style.opacity = '0';
+        }
+      });
+
+      // HUD
+      const nP = activo.panels.length;
+      if (nP > 0) {
+        const k = clamp(Math.round(-camZ / activo.S - 1), 0, nP - 1);
+        if (k !== ultimoK || activo !== ultimoEnv) {
+          ultimoK = k; ultimoEnv = activo;
+          $('contador').textContent = activo.contador(k);
+        }
+        $('barra-i').style.width = (clamp(state.dist / activo.pathLen, 0, 1) * 100).toFixed(1) + '%';
+      }
+
+      // Llegada al final del recorrido del inicio → mensaje de aniversario
+      if (activo.tipo === 'hub' && state.canNavigate && !fin.open && visor.hidden) {
+        if (state.dist >= activo.pathLen - 0.25 && !fin.suppressed) {
+          fin.timer += dt;
+          if (fin.timer > 1.4) abrirFinalAniversario();
+        } else {
+          fin.timer = 0;
+        }
+        if (fin.suppressed && state.dist < activo.pathLen - 4) fin.suppressed = false;
+      }
+    }
+
+    actualizarBursts(dt);
+
+    // Texto subiendo
+    if (fin.open) {
+      const max = fin.textH + window.innerHeight * 0.7;
+      fin.pos = Math.min(fin.pos + fin.speed * dt, max);
+      $('final-texto').style.transform = `translate3d(0,${-fin.pos}px,0)`;
+      // Mensaje de video: al terminar de subir, vuelve solo al regalo
+      if (fin.auto && fin.pos >= max) {
+        fin.doneT += dt;
+        if (fin.doneT > 2.5) cerrarFinal();
+      }
+    }
+
+    renderer.render(scene, camera);
+  }
+  frame();
+}
+
+main().catch((e) => {
+  console.error(e);
+  $('sin-webgl').hidden = false;
+  $('empezar').disabled = true;
+});
+</script>
+</body>
+</html>
